@@ -6,16 +6,18 @@ const prisma = new PrismaClient();
 const bcrypt = require('bcryptjs');
 
 async function main() {
-  const hashedPassword = await bcrypt.hash('Admin123!', 10);
+  const hashedPassword = await bcrypt.hash('adminsukasawit@123', 10);
 
   // upsert -> agar jika di-run berkali-kali tidak error (karena teamName unique)
-  await prisma.admin.upsert({
-    where: { username: 'admin_hackathon' },
+  await prisma.user.upsert({
+    where: { email: 'sawitwowo@gmail.com' },
     update: {},
     create: {
-      username: 'admin_hackathon',
+      name: 'Admin',
+      email: 'sawitwowo@gmail.com',
       password: hashedPassword,
-      isBinusian: true,
+      role: 'admin',
+      dob: new Date('2000-01-10'),
     },
   });
 

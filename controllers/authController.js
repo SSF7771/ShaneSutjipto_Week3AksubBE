@@ -5,96 +5,53 @@ const jwt = require('jsonwebtoken');
 const userRegister = async (req, res, next) => {
   try {
     const { 
-      teamName, password, confirmPassword, isBinusian,
-      fullName, email, whatsappNumber, 
-      lineId, githubId, birthPlace, birthDate 
+      name, email, password, dob
     } = req.body;
 
-    // Validasi Password
+    // Password Validation
     const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
     if (!passwordRegex.test(password)) 
-      return res.status(400).json({ success: false, message: "Password tidak sesuai kriteria (Min 8 karakter, Huruf Besar, Kecil, Angka, Simbol)" });
-    
-    if (password !== confirmPassword) 
-      return res.status(400).json({ success: false, message: "Konfirmasi password tidak cocok" });
-    
-
-    // Validasi Umur Minimal 17 Tahun
-    const today = new Date();
-    const birth = new Date(birthDate);
-    let age = today.getFullYear() - birth.getFullYear();
-    if (age < 17) 
-      return res.status(400).json({ success: false, message: "Umur peserta minimal 17 tahun" });
-
-    // Cek File Upload
-    if (!req.files || !req.files['cv'] || !req.files['idCard']) 
-      return res.status(400).json({ success: false, message: "CV dan ID Card wajib diunggah" });
+      return res.status(400).json({ success: false, message: "Password does not meet the criterias (Must be at least 8 characters, Has a capital, small letter, number, and symbol)" });
 
     // Hash Password
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // Simpan ke Database
-    const result = await prisma.$transaction(async (tx) => {
-      const team = await tx.team.create({
-        data: {
-          teamName,
-          password: hashedPassword,
-          isBinusian: isBinusian === 'true' || isBinusian === true,
-          leader: {
-            create: {
-              fullName, email, whatsappNumber, lineId, githubId, birthPlace,
-              birthDate: new Date(birthDate),
-              cvUrl: req.files['cv'][0].path,
-              idCardUrl: req.files['idCard'][0].path
-            }
-          }
-        },
-        include: { leader: true }
-      });
-      return team;
+    const user = await prisma.user.create({
+      data: { name, email, password: hashedPassword, dob: new Date(dob), role: 'reader' }
     });
 
-    res.status(201).json({ success: true, message: "Registrasi Berhasil", data: result });
+    res.status(201).json({ success: true, message: "User registered successfully", user });
 
   } catch (error) {
-    next(error); // Lempar ke errorMiddleware
+    next(error); // Throw the error to errorMiddleware
   }
 };
 
 const userLogin = async (req, res, next) => {
   try {
-    const { teamName, password } = req.body;
+    const { email, password } = req.body;
 
-    if (!teamName || !password) 
-      return res.status(400).json({ success: false, message: "Nama tim dan password wajib diisi" });
+    if (!email || !password) 
+      return res.status(400).json({ success: false, message: "Please fill out your credentials.." });
     
-    let user = await prisma.team.findUnique({ where: { teamName } });
-    let role = 'USER';
+    const user = await prisma.user.findUnique({ where: { email } });
 
-    // Jika tidak ada di Team, cek di tabel Admin
-    if (!user) {
-      user = await prisma.admin.findUnique({ where: { username: teamName } });
-      role = 'ADMIN';
-    }
-
-    // Jika tetap tidak ada
+    // IF USER DOES NOT EXISTS
     if (!user) 
-      return res.status(401).json({ success: false, message: "Akun tidak ditemukan" });
+      return res.status(404).json({ success: false, message: "User not found.." });
     
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) 
-      return res.status(401).json({ success: false, message: "Password salah" });
-    
+      return res.status(401).json({ success: false, message: "Invalid Credentials..." });
 
     const token = jwt.sign({ 
       id: user.id, 
-      name: role === 'ADMIN' ? user.username : user.teamName, 
-      role
+      role: user.role 
     }, process.env.JWT_SECRET, { expiresIn: '1d' });
 
     res.status(200).json({
       success: true,
-      message: `Login berhasil sebagai ${role}`,
+      user,
       accessToken: token,
     });
 

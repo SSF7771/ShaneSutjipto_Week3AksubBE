@@ -10,10 +10,10 @@ const errorMiddleware = (err, req, res, next) => {
   if (err.code === 'P2002') {
     statusCode = 400;
     const field = err.meta.target.split('_')[1]; // Mengambil nama field yang duplikat
-    message = "Data sudah terdaftar";
+    message = "Data is already registered..";
     errors = [{
       field: field,
-      message: `${field.charAt(0).toUpperCase() + field.slice(1)} sudah digunakan, gunakan yang lain.`
+      message: `${field.charAt(0).toUpperCase() + field.slice(1)} is already used. Please use another credentials..`
     }];
   }
 
