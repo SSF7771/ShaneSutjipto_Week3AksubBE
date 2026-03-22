@@ -5,84 +5,71 @@ const jwt = require('jsonwebtoken');
 const userRegister = async (req, res, next) => {
   try {
     const { 
-      teamName, password, confirmPassword, isBinusian,
-      fullName, email, whatsappNumber, 
-      lineId, githubId, birthPlace, birthDate 
+      name, email, password, dob
     } = req.body;
 
-    // Validasi Password
-    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
-    if (!passwordRegex.test(password)) 
-      return res.status(400).json({ success: false, message: "Password tidak sesuai kriteria (Min 8 karakter, Huruf Besar, Kecil, Angka, Simbol)" });
-    
-    if (password !== confirmPassword) 
-      return res.status(400).json({ success: false, message: "Konfirmasi password tidak cocok" });
-    
+    // Password Validation
+    const haveCaps = /[A-Z]/.test(password);  // at least one uppercase
+    const haveLows = /[a-z]/.test(password);  // at least one lowercase
+    const haveNums = /\d/.test(password); // at least one digit
+    const haveSyms = /[@$!%*?&]/.test(password);  // at least one special char
+    const haveLength = password.length >= 8;
 
-    // Validasi Umur Minimal 17 Tahun
-    const today = new Date();
-    const birth = new Date(birthDate);
-    let age = today.getFullYear() - birth.getFullYear();
-    if (age < 17) 
-      return res.status(400).json({ success: false, message: "Umur peserta minimal 17 tahun" });
+    if (!haveLength)
+      return res.status(400).json({ success: false, message: "Password does not meet the criterias (Must be at least 8 characters)" });
 
-    // Cek File Upload
-    if (!req.files || !req.files['cv'] || !req.files['idCard']) 
-      return res.status(400).json({ success: false, message: "CV dan ID Card wajib diunggah" });
+    if (!haveCaps)
+      return res.status(400).json({ success: false, message: "Password does not meet the criterias (Must contain a capital)" });
+
+    if (!haveLows)
+      return res.status(400).json({ success: false, message: "Password does not meet the criterias (Must contain a small letter)" });
+
+    if (!haveNums)
+      return res.status(400).json({ success: false, message: "Password does not meet the criterias (Must contain at least a single number)" });
+
+    if (!haveSyms)
+      return res.status(400).json({ success: false, message: "Password does not meet the criterias (Must contain a symbol)" });
 
     // Hash Password
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // Simpan ke Database
-    const result = await prisma.$transaction(async (tx) => {
-      const team = await tx.team.create({
-        data: {
-          teamName,
-          password: hashedPassword,
-          isBinusian: isBinusian === 'true' || isBinusian === true,
-          leader: {
-            create: {
-              fullName, email, whatsappNumber, lineId, githubId, birthPlace,
-              birthDate: new Date(birthDate),
-              cvUrl: req.files['cv'][0].path,
-              idCardUrl: req.files['idCard'][0].path
-            }
-          }
-        },
-        include: { leader: true }
-      });
-      return team;
+    const user = await prisma.user.create({
+      data: { name, email, password: hashedPassword, dob: new Date(dob), role: 'reader' }
     });
 
-    res.status(201).json({ success: true, message: "Registrasi Berhasil", data: result });
+    res.status(201).json({ success: true, message: "User registered successfully", user });
 
   } catch (error) {
-    next(error); // Lempar ke errorMiddleware
+    next(error); // Throw the error to errorMiddleware
   }
 };
 
 const userLogin = async (req, res, next) => {
   try {
-    const { teamName, password } = req.body;
+    const { email, password } = req.body;
 
-    if (!teamName || !password) 
-      return res.status(400).json({ success: false, message: "Nama tim dan password wajib diisi" });
+    if (!email || !password) 
+      return res.status(400).json({ success: false, message: "Please fill out your credentials.." });
     
+    const user = await prisma.user.findUnique({ where: { email } });
 
-    const team = await prisma.team.findUnique({ where: { teamName } });
-    if (!team) 
-        return res.status(401).json({ success: false, message: "Tim tidak ditemukan" });
-
-    const isMatch = await bcrypt.compare(password, team.password);
+    // IF USER DOES NOT EXISTS
+    if (!user) 
+      return res.status(404).json({ success: false, message: "User not found.." });
+    
+    const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) 
-        return res.status(401).json({ success: false, message: "Password salah" });
+      return res.status(401).json({ success: false, message: "Invalid Credentials..." });
 
-    const token = jwt.sign({ id: team.id, teamName: team.teamName }, process.env.JWT_SECRET, { expiresIn: '1d' });
+    const token = jwt.sign({ 
+      id: user.id, 
+      role: user.role 
+    }, process.env.JWT_SECRET, { expiresIn: '1d' });
 
     res.status(200).json({
       success: true,
-      message: "Login berhasil",
-      accessToken: token
+      user,
+      accessToken: token,
     });
 
   } catch (error) {

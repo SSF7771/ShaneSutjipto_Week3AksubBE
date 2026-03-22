@@ -1,26 +1,36 @@
 const jwt = require('jsonwebtoken');
 const prisma = require('../lib/prisma');
 
-const verifyAdmin = async (req, res, next) => {
+const verifyUser = async (req, res, next) => {
   try {
     const token = req.headers.authorization?.split(' ')[1];
     if (!token) 
-        return res.status(401).json({ success: false, message: "Silakan login terlebih dahulu!" });
+        return res.status(401).json({ success: false, message: "Please do the login step!" });
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    const user = await prisma.team.findUnique({ where: { id: decoded.id } });
+    const user = await prisma.user.findUnique({ where: { id: decoded.id } });
 
-    if (!user || user.role !== 'ADMIN') 
-      return res.status(403).json({ success: false, message: "Akses ditolak! Anda bukan admin.." });
+    if (!user) 
+      return res.status(403).json({ success: false, message: "User not found!" });
     
     req.user = user;
     next();
     
   } catch (error) {
-    res.status(401).json({ success: false, message: "Token tidak valid!", error: error.message });
+    res.status(401).json({ success: false, message: "Token Invalid!", error: error.message });
   }
 };
 
+const authorize = (roles = []) => {
+  return (req, res, next) => {
+    if (!roles.includes(req.user.role)) {
+      return res.status(403).json({ message: "Forbidden: Access Denied" });
+    }
+    next();
+  };
+};
+
 module.exports = { 
-    verifyAdmin 
+    verifyUser,
+    authorize
 };
