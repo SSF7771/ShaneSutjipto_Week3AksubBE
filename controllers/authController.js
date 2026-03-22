@@ -9,9 +9,26 @@ const userRegister = async (req, res, next) => {
     } = req.body;
 
     // Password Validation
-    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
-    if (!passwordRegex.test(password)) 
-      return res.status(400).json({ success: false, message: "Password does not meet the criterias (Must be at least 8 characters, Has a capital, small letter, number, and symbol)" });
+    const haveCaps = /[A-Z]/.test(password);  // at least one uppercase
+    const haveLows = /[a-z]/.test(password);  // at least one lowercase
+    const haveNums = /\d/.test(password); // at least one digit
+    const haveSyms = /[@$!%*?&]/.test(password);  // at least one special char
+    const haveLength = password.length >= 8;
+
+    if (!haveLength)
+      return res.status(400).json({ success: false, message: "Password does not meet the criterias (Must be at least 8 characters)" });
+
+    if (!haveCaps)
+      return res.status(400).json({ success: false, message: "Password does not meet the criterias (Must contain a capital)" });
+
+    if (!haveLows)
+      return res.status(400).json({ success: false, message: "Password does not meet the criterias (Must contain a small letter)" });
+
+    if (!haveNums)
+      return res.status(400).json({ success: false, message: "Password does not meet the criterias (Must contain at least a single number)" });
+
+    if (!haveSyms)
+      return res.status(400).json({ success: false, message: "Password does not meet the criterias (Must contain a symbol)" });
 
     // Hash Password
     const hashedPassword = await bcrypt.hash(password, 10);

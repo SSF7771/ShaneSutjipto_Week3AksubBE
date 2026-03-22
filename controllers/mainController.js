@@ -23,11 +23,17 @@ const createNews = async (req, res) => {
   try {
     const { title, content } = req.body;
 
-    if(!title || !content)
-        return res.status(400).json({
-          success: false,
-          message: "Please input the required fields!"
-        });
+    if(!title)
+      return res.status(400).json({
+        success: false,
+        message: "The title is required!"
+      });
+
+    if(!content)
+      return res.status(400).json({
+        success: false,
+        message: "The content is required!"
+      });
 
     const news = await prisma.news.create({
       data: { 

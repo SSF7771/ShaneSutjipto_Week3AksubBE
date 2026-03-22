@@ -8,7 +8,7 @@ const bcrypt = require('bcryptjs');
 async function main() {
   const hashedPassword = await bcrypt.hash('adminsukasawit@123', 10);
 
-  // upsert -> agar jika di-run berkali-kali tidak error (karena teamName unique)
+  // upsert -> agar jika di-run berkali-kali tidak error
   await prisma.user.upsert({
     where: { email: 'sawitwowo@gmail.com' },
     update: {},

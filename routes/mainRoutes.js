@@ -8,8 +8,7 @@ const {
     deleteNews,
     searchNews, 
 } = require('../controllers/mainController');
-const authorize = require('../middlewares/roleCheckerMiddleware');
-const { verifyUser } = require("../middlewares/authMiddleware")
+const { verifyUser, authorize } = require("../middlewares/authMiddleware")
 
 // PUBLIC & RATE LIMITED ROUTES
 router.get('/news/search', searchNews);
